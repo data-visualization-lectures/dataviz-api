@@ -4,35 +4,19 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { supabaseAdmin } from "./_lib/supabase.js";
 import { logger } from "./_lib/logger.js";
-
-function isAuthorizedCron(req: VercelRequest): boolean {
-  const cronSecret = process.env.CRON_SECRET;
-  if (!cronSecret) {
-    return true;
-  }
-
-  const authHeader =
-    (req.headers["authorization"] as string | undefined) ??
-    (req.headers["Authorization"] as string | undefined);
-
-  if (authHeader?.toLowerCase().startsWith("bearer ")) {
-    return authHeader.slice("bearer ".length) === cronSecret;
-  }
-
-  const vercelCronHeader = req.headers["x-vercel-cron"];
-  if (vercelCronHeader === "1") {
-    return true;
-  }
-
-  return false;
-}
+import { isAuthorizedCronRequest } from "./_lib/cron-auth.js";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "GET") {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  if (!isAuthorizedCron(req)) {
+  const authorized = isAuthorizedCronRequest({
+    cronSecret: process.env.CRON_SECRET,
+    authorizationHeader: req.headers.authorization,
+    isDevelopment: process.env.NODE_ENV === "development",
+  });
+  if (!authorized) {
     return res.status(401).json({ error: "Unauthorized" });
   }
 

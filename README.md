@@ -23,7 +23,7 @@ Supabase の `academia_domains` テーブルで管理されている大学ドメ
 - `TRIAL_INVITE_CODE` (トライアル招待コード)
 - `PUBLIC_PROJECT_USER_ID` (パブリックプロジェクトの所有ユーザーID)
 - `SUBSCRIPTION_SCOPE_ENFORCEMENT` (Phase 3B の書き込み系 scope enforcement。production は有効化作業まで `false`)
-- `CRON_SECRET` (設定時は Cron エンドポイントに Bearer で送信。`api/cron-expire-subscriptions.ts` が直接参照)
+- `CRON_SECRET` (production では必須。Vercel Cron がこの値を `Authorization: Bearer` で送り、`api/cron-expire-subscriptions.ts` が照合する。未設定だと Cron エンドポイントは 401 を返す。`NODE_ENV=development` のときだけ未設定でも通る)
 
 Checkout の価格は環境変数ではなく `plans` テーブルの `stripe_price_id` を `api/_lib/plans.ts` / `api/_lib/plan-catalog.ts` で解決する。
 
