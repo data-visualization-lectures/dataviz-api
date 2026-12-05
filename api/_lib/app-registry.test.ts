@@ -139,6 +139,16 @@ test("upset resolves as a viz saved-project tool", () => {
   assert.equal(entry?.supportsSavedProjects, true);
 });
 
+test("shape-cartogram resolves as a viz saved-project tool on the dataviz hub", () => {
+  const entry = getAppRegistryEntry("shape-cartogram");
+  assert.equal(resolveRequiredScopeFromApp("shape-cartogram"), "viz");
+  assert.equal(resolveProjectBackendFromApp("shape-cartogram"), "projects");
+  assert.equal(entry?.toolUrl, "https://shape-cartogram.dataviz.jp");
+  assert.equal(entry?.marketingUrl, "https://www.dataviz.jp/shape-cartogram/");
+  assert.equal(entry?.hubHost, "app.dataviz.jp");
+  assert.equal(entry?.supportsSavedProjects, true);
+});
+
 test("tidy-data-checker resolves as a prep tool without saved projects", () => {
   const entry = getAppRegistryEntry("tidy-data-checker");
   assert.equal(resolveRequiredScopeFromApp("tidy-data-checker"), "prep");
