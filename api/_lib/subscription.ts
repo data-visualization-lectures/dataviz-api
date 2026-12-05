@@ -7,7 +7,6 @@ import { logger } from "./logger.js";
 import { hasAccessibleScope, resolveEntitlements } from "./entitlements.js";
 import { fetchPlanScope } from "./plans.js";
 import { resolveRequiredScopeFromApp } from "./app-registry.js";
-import { config } from "./config.js";
 import { fetchServiceTrialsForUser } from "./service-trials.js";
 import { hasActiveSubscriptionAccess } from "./past-due-grace.js";
 import { once, type TeamEntitlement } from "./entitlement-resolver.js";
@@ -21,7 +20,6 @@ export interface SubscriptionAccessOptions {
 
 export interface ResolvedSubscriptionAccess {
     hasSubscription: boolean;
-    shouldAllow: boolean;
     scopeAllowed: boolean;
     requiredScope: ServiceScope | AccessibleScope | null;
     subscriptionScope: ServiceScope | null;
@@ -153,21 +151,10 @@ export async function resolveSubscriptionAccess(
 
     return {
         hasSubscription: entitlements.isSubscribed,
-        shouldAllow: entitlements.isSubscribed && (
-            !config.subscription.scopeEnforcementEnabled || scopeAllowed
-        ),
         scopeAllowed,
         requiredScope,
         subscriptionScope: entitlements.subscriptionScope,
         accessibleScopes: entitlements.accessibleScopes,
         subscription: effectiveSubscription,
     };
-}
-
-export async function checkSubscription(
-    user: AuthenticatedUser,
-    opts: SubscriptionAccessOptions = {},
-): Promise<boolean> {
-    const access = await resolveSubscriptionAccess(user, opts);
-    return access.shouldAllow;
 }
