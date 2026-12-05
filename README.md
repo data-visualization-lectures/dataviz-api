@@ -20,10 +20,9 @@ Supabase の `academia_domains` テーブルで管理されている大学ドメ
 
 任意:
 - `FRONTEND_BASE_URL` (省略時 `https://app.dataviz.jp`)
-- `TRIAL_INVITE_CODE` (トライアル招待コード)
 - `PUBLIC_PROJECT_USER_ID` (パブリックプロジェクトの所有ユーザーID)
 - `SUBSCRIPTION_SCOPE_ENFORCEMENT` (Phase 3B の書き込み系 scope enforcement。production は有効化作業まで `false`)
-- `CRON_SECRET` (設定時は Cron エンドポイントに Bearer で送信。`api/cron-expire-subscriptions.ts` が直接参照)
+- `CRON_SECRET` (production では必須。Vercel Cron がこの値を `Authorization: Bearer` で送り、`api/cron-expire-subscriptions.ts` が照合する。未設定だと Cron エンドポイントは 401 を返す。`NODE_ENV=development` のときだけ未設定でも通る)
 
 Checkout の価格は環境変数ではなく `plans` テーブルの `stripe_price_id` を `api/_lib/plans.ts` / `api/_lib/plan-catalog.ts` で解決する。
 
@@ -35,6 +34,14 @@ Phase 6 前の `team_member` scope 継承、Phase 3B flag 有効化、旧契約�
 - `subscription_status` enum: `none | active | past_due | canceled | incomplete | trialing`
 - `subscriptions(id, user_id UNIQUE, stripe_customer_id, stripe_subscription_id, plan_id, status, current_period_end, created_at, updated_at)`
 - `academia_domains(id, domain UNIQUE, university_name, is_active, created_at, updated_at)`
+
+### 型定義（`api/_lib/database.types.ts`）
+
+`api/_lib/database.types.ts` は Supabase CLI が本番スキーマ（`public`）から生成したファイルで、`supabaseAdmin` の型に使っています。手で編集しないでください。テーブル・列・関数を変える migration を本番に適用したら、次のコマンドで再生成してコミットします。読み取るのはスキーマの定義だけで、データは読みません。
+
+```bash
+npm run gen:types
+```
 
 Cartogram / Choropleth のbuilder単位 `app_name` へのデータ移行手順は [docs/geo-map-project-app-name-migration.md](docs/geo-map-project-app-name-migration.md) を参照。
 

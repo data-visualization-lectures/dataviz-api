@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { hasAccessibleScope } from "./entitlements.ts";
 
 import {
   getAppRegistryEntry,
@@ -18,6 +19,27 @@ test("canonical map builders resolve as viz saved-project tools", () => {
     assert.equal(resolveProjectBackendFromApp(appName), "projects");
     assert.equal(getAppRegistryEntry(appName)?.toolUrl, `https://${appName}.dataviz.jp`);
   }
+});
+
+test("tree chart builder resolves as a viz saved-project tool", () => {
+  const entry = getAppRegistryEntry("tree-chart-builder");
+  assert.equal(resolveRequiredScopeFromApp("tree-chart-builder"), "viz");
+  assert.equal(resolveProjectBackendFromApp("tree-chart-builder"), "projects");
+  assert.equal(entry?.toolUrl, "https://tree-chart-builder.dataviz.jp");
+  assert.equal(entry?.marketingUrl, "https://www.dataviz.jp/tree-chart-builder/");
+  assert.equal(entry?.hubHost, "app.dataviz.jp");
+  assert.equal(entry?.supportsSavedProjects, true);
+  const requiredScope = resolveRequiredScopeFromApp("tree-chart-builder");
+  assert.equal(hasAccessibleScope({
+    requiredScope,
+    subscriptionScope: "viz",
+    accessibleScopes: ["viz"],
+  }), true);
+  assert.equal(hasAccessibleScope({
+    requiredScope,
+    subscriptionScope: "prep",
+    accessibleScopes: ["prep"],
+  }), false);
 });
 
 test("map scope is not encoded in app names", () => {
@@ -83,6 +105,19 @@ test("weighted-directed-flow-map resolves as a viz saved-project tool", () => {
   );
 });
 
+test("timeline-storyteller resolves as a viz saved-project tool", () => {
+  assert.equal(resolveRequiredScopeFromApp("timeline-storyteller"), "viz");
+  assert.equal(resolveProjectBackendFromApp("timeline-storyteller"), "projects");
+  assert.equal(
+    getAppRegistryEntry("timeline-storyteller")?.toolUrl,
+    "https://timeline-storyteller.dataviz.jp",
+  );
+  assert.equal(
+    getAppRegistryEntry("timeline-storyteller")?.marketingUrl,
+    "https://www.dataviz.jp/timeline-storyteller/",
+  );
+});
+
 test("map-projection-chooser resolves as a viz chooser without saved projects", () => {
   assert.equal(resolveRequiredScopeFromApp("map-projection-chooser"), "viz");
   assert.equal(resolveProjectBackendFromApp("map-projection-chooser"), "none");
@@ -94,12 +129,35 @@ test("map-projection-chooser resolves as a viz chooser without saved projects", 
   assert.equal(getAppRegistryEntry("map-projection-chooser")?.supportsSavedProjects, false);
 });
 
+test("upset resolves as a viz saved-project tool", () => {
+  const entry = getAppRegistryEntry("upset");
+  assert.equal(resolveRequiredScopeFromApp("upset"), "viz");
+  assert.equal(resolveProjectBackendFromApp("upset"), "projects");
+  assert.equal(entry?.toolUrl, "https://upset.dataviz.jp");
+  assert.equal(entry?.marketingUrl, "https://www.dataviz.jp/upset/");
+  assert.equal(entry?.hubHost, "app.dataviz.jp");
+  assert.equal(entry?.supportsSavedProjects, true);
+});
 
 test("shape-cartogram resolves as a viz saved-project tool on the dataviz hub", () => {
+  const entry = getAppRegistryEntry("shape-cartogram");
   assert.equal(resolveRequiredScopeFromApp("shape-cartogram"), "viz");
   assert.equal(resolveProjectBackendFromApp("shape-cartogram"), "projects");
-  assert.equal(getAppRegistryEntry("shape-cartogram")?.toolUrl, "https://shape-cartogram.dataviz.jp");
-  assert.equal(getAppRegistryEntry("shape-cartogram")?.marketingUrl, "https://www.dataviz.jp/shape-cartogram/");
-  assert.equal(getAppRegistryEntry("shape-cartogram")?.hubHost, "app.dataviz.jp");
-  assert.equal(getAppRegistryEntry("shape-cartogram")?.supportsSavedProjects, true);
+  assert.equal(entry?.toolUrl, "https://shape-cartogram.dataviz.jp");
+  assert.equal(entry?.marketingUrl, "https://www.dataviz.jp/shape-cartogram/");
+  assert.equal(entry?.hubHost, "app.dataviz.jp");
+  assert.equal(entry?.supportsSavedProjects, true);
 });
+
+test("tidy-data-checker resolves as a prep tool without saved projects", () => {
+  const entry = getAppRegistryEntry("tidy-data-checker");
+  assert.equal(resolveRequiredScopeFromApp("tidy-data-checker"), "prep");
+  assert.equal(resolveProjectBackendFromApp("tidy-data-checker"), "none");
+  assert.equal(entry?.toolUrl, "https://tidy-data-checker.dataprep.jp");
+  assert.equal(entry?.canonicalHost, "tidy-data-checker.dataprep.jp");
+  assert.equal(entry?.legacyHosts, undefined);
+  assert.equal(entry?.marketingUrl, "https://www.dataprep.jp/tidy-data-checker/");
+  assert.equal(entry?.hubHost, "app.dataprep.jp");
+  assert.equal(entry?.supportsSavedProjects, false);
+});
+

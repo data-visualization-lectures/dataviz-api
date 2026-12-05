@@ -1,13 +1,14 @@
 import type { VercelRequest } from "@vercel/node";
 import { createClient } from "@supabase/supabase-js";
 import type { AuthenticatedUser } from "./types.js";
+import type { Database } from "./database.types.js";
 import { config } from "./config.js";
 import { logger } from "./logger.js";
 
 // 既存のインポートパスを維持するため再エクスポート
 export type { AuthenticatedUser };
 
-export const supabaseAdmin = createClient(
+export const supabaseAdmin = createClient<Database>(
   config.supabase.url,
   config.supabase.serviceRoleKey,
   {

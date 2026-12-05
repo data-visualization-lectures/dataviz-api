@@ -9,6 +9,8 @@ import { expireSubscriptionIfNeeded } from "./_lib/subscription-expiry.js";
 import { getUserGroups, getActiveGroupSubscription } from "./_lib/group.js";
 import { resolveEntitlements } from "./_lib/entitlements.js";
 import { applyAcademiaSubscriptionOverride } from "./_lib/academia-entitlements.js";
+import { once } from "./_lib/entitlement-resolver.js";
+import { logEntitlementRuleDiff } from "./_lib/entitlement-shadow.js";
 import { fetchPlanScope } from "./_lib/plans.js";
 import {
   expireServiceTrialsForUserIfNeeded,
@@ -100,16 +102,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     // アカデミア会員（無料付与）判定
     // DBに有効なサブスクリプションがない、かつ大学ドメインの場合に付与
+    const lookups = {
+      isAcademia: once(
+        async () => !!user.email && (await isAcademiaEmail(user.email)),
+      ),
+      getTeamEntitlement: once(() => getActiveGroupSubscription(user.id)),
+    };
     let finalSubscription = applyAcademiaSubscriptionOverride({
       subscription: updatedSubscription,
       userId: user.id,
-      isAcademia: !!user.email && (await isAcademiaEmail(user.email)),
+      isAcademia: await lookups.isAcademia(),
     });
 
     // グループ所属チェック: ownerのサブスクが有効ならメンバーにもactive権限を付与
     let inheritedTeamMemberScope: ServiceScope | null = null;
     if (!finalSubscription || (finalSubscription as any).status !== "active") {
-      const groupSub = await getActiveGroupSubscription(user.id);
+      const groupSub = await lookups.getTeamEntitlement();
       if (groupSub) {
         inheritedTeamMemberScope = groupSub.scope;
         finalSubscription = {
@@ -133,6 +141,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       subscription: finalSubscription,
       planScope,
       serviceTrials: updatedServiceTrials,
+    });
+
+    await logEntitlementRuleDiff({
+      path: "me",
+      userId: user.id,
+      ownSubscription: updatedSubscription,
+      current: {
+        subscription: finalSubscription,
+        teamScope: inheritedTeamMemberScope,
+        entitlements,
+      },
+      subscriptionWhenNoEntitlement: updatedSubscription,
+      serviceTrials: updatedServiceTrials,
+      ...lookups,
+      fetchPlanScope,
     });
 
     if (
@@ -192,8 +215,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   } catch (err: any) {
     logger.error("me handler error", err);
-    return res
-      .status(500)
-      .json({ error: "internal_error", detail: err?.message ?? String(err) });
+    return res.status(500).json({ error: "internal_error" });
   }
 }
