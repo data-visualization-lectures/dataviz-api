@@ -39,8 +39,8 @@ export interface SubscriptionRecord {
   current_period_end?: string | null;
   past_due_grace_until?: string | null;
   cancel_at_period_end?: boolean | null;
-  created_at?: string;
-  updated_at?: string;
+  created_at?: string | null;
+  updated_at?: string | null;
 }
 
 export interface ServiceTrialRecord {
