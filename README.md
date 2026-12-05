@@ -35,6 +35,14 @@ Phase 6 前の `team_member` scope 継承、Phase 3B flag 有効化、旧契約�
 - `subscriptions(id, user_id UNIQUE, stripe_customer_id, stripe_subscription_id, plan_id, status, current_period_end, created_at, updated_at)`
 - `academia_domains(id, domain UNIQUE, university_name, is_active, created_at, updated_at)`
 
+### 型定義（`api/_lib/database.types.ts`）
+
+`api/_lib/database.types.ts` は Supabase CLI が本番スキーマ（`public`）から生成したファイルで、`supabaseAdmin` の型に使っています。手で編集しないでください。テーブル・列・関数を変える migration を本番に適用したら、次のコマンドで再生成してコミットします。読み取るのはスキーマの定義だけで、データは読みません。
+
+```bash
+npm run gen:types
+```
+
 Cartogram / Choropleth のbuilder単位 `app_name` へのデータ移行手順は [docs/geo-map-project-app-name-migration.md](docs/geo-map-project-app-name-migration.md) を参照。
 
 ## エンドポイント

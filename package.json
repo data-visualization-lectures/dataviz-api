@@ -7,6 +7,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "npm run typecheck",
     "test": "node --import tsx --test api/_lib/*.test.ts scripts/*.test.ts",
+    "gen:types": "supabase gen types typescript --project-id vebhoeiltxspsurqoxvl --schema public > api/_lib/database.types.ts",
     "migrate:geo-map-projects:dry-run": "node --experimental-strip-types scripts/migrate-geo-map-project-app-names.ts --json",
     "migrate:geo-map-projects": "node --experimental-strip-types scripts/migrate-geo-map-project-app-names.ts --apply",
     "stripe:register-phase4:dry-run": "node --experimental-strip-types ./scripts/register-phase4-stripe-catalog.ts",
