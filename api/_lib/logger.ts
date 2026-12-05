@@ -123,24 +123,3 @@ export const logger = {
         log("error", message, metadata, error);
     },
 };
-
-/**
- * 特定のコンテキスト用のロガーを作成
- * コンテキスト情報が全てのログに自動的に付与される
- */
-export function createContextLogger(context: LogMetadata) {
-    return {
-        debug(message: string, metadata?: LogMetadata): void {
-            logger.debug(message, { ...context, ...metadata });
-        },
-        info(message: string, metadata?: LogMetadata): void {
-            logger.info(message, { ...context, ...metadata });
-        },
-        warn(message: string, metadata?: LogMetadata): void {
-            logger.warn(message, { ...context, ...metadata });
-        },
-        error(message: string, error?: unknown, metadata?: LogMetadata): void {
-            logger.error(message, error, { ...context, ...metadata });
-        },
-    };
-}

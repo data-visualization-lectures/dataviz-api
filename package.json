@@ -14,8 +14,6 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.48.0",
-    "@types/busboy": "^1.5.4",
-    "busboy": "^1.6.0",
     "stripe": "^16.0.0"
   },
   "devDependencies": {

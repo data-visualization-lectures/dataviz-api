@@ -8,8 +8,6 @@ if (process.env.USE_ENV_FILE) {
     dotenv.config({ path: process.env.USE_ENV_FILE, override: true });
 }
 
-import { logger } from "./logger.js";
-
 /**
  * 必須の環境変数を取得し、存在しない場合はエラーをスロー
  */
@@ -51,11 +49,6 @@ export const config = {
         baseUrl: getOptionalEnv("FRONTEND_BASE_URL", "https://app.dataviz.jp"),
     },
 
-    // トライアル設定
-    trial: {
-        inviteCode: getOptionalEnv("TRIAL_INVITE_CODE", ""),
-    },
-
     // パブリックプロジェクト設定
     publicProjects: {
         userId: getOptionalEnv("PUBLIC_PROJECT_USER_ID", ""),
@@ -67,29 +60,3 @@ export const config = {
             getOptionalEnv("SUBSCRIPTION_SCOPE_ENFORCEMENT", "false") === "true",
     },
 } as const;
-
-/**
- * 設定の型
- */
-export type Config = typeof config;
-
-/**
- * 環境変数が正しく設定されているか検証
- * アプリケーション起動時に呼び出すことを推奨
- */
-export function validateConfig(): void {
-    try {
-        // config オブジェクトにアクセスすることで、全ての必須環境変数をチェック
-        const requiredKeys = [
-            config.supabase.url,
-            config.supabase.serviceRoleKey,
-            config.stripe.secretKey,
-            config.stripe.webhookSecret,
-        ];
-
-        logger.info("All required environment variables are set");
-    } catch (error) {
-        logger.error("Environment variable validation failed", error as Error);
-        throw error;
-    }
-}
