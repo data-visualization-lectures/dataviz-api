@@ -327,6 +327,15 @@ export const APP_REGISTRY: readonly AppRegistryEntry[] = [
     projectBackend: "none",
   },
   {
+    appName: "raster-style-editor",
+    scope: "viz",
+    toolUrl: "https://raster-style-editor.dataviz.jp",
+    marketingUrl: "https://www.dataviz.jp/raster-style-editor/",
+    hubHost: "app.dataviz.jp",
+    supportsSavedProjects: false,
+    projectBackend: "none",
+  },
+  {
     appName: "jsoncrack",
     scope: "prep",
     toolUrl: "https://jsoncrack.dataprep.jp",
