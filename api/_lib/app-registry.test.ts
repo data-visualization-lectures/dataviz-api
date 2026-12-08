@@ -129,6 +129,17 @@ test("map-projection-chooser resolves as a viz chooser without saved projects", 
   assert.equal(getAppRegistryEntry("map-projection-chooser")?.supportsSavedProjects, false);
 });
 
+test("raster-style-editor resolves as a viz editor without saved projects", () => {
+  assert.equal(resolveRequiredScopeFromApp("raster-style-editor"), "viz");
+  assert.equal(resolveProjectBackendFromApp("raster-style-editor"), "none");
+  assert.equal(getAppRegistryEntry("raster-style-editor")?.hubHost, "app.dataviz.jp");
+  assert.equal(
+    getAppRegistryEntry("raster-style-editor")?.toolUrl,
+    "https://raster-style-editor.dataviz.jp",
+  );
+  assert.equal(getAppRegistryEntry("raster-style-editor")?.supportsSavedProjects, false);
+});
+
 test("upset resolves as a viz saved-project tool", () => {
   const entry = getAppRegistryEntry("upset");
   assert.equal(resolveRequiredScopeFromApp("upset"), "viz");
