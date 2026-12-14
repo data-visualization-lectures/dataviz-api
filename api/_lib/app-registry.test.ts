@@ -105,6 +105,21 @@ test("weighted-directed-flow-map resolves as a viz saved-project tool", () => {
   );
 });
 
+test("distance-cartogram resolves as a viz saved-project tool", () => {
+  assert.equal(resolveRequiredScopeFromApp("distance-cartogram"), "viz");
+  assert.equal(resolveProjectBackendFromApp("distance-cartogram"), "projects");
+  assert.equal(getAppRegistryEntry("distance-cartogram")?.hubHost, "app.dataviz.jp");
+  assert.equal(
+    getAppRegistryEntry("distance-cartogram")?.toolUrl,
+    "https://distance-cartogram.dataviz.jp",
+  );
+  assert.equal(
+    getAppRegistryEntry("distance-cartogram")?.marketingUrl,
+    "https://www.dataviz.jp/distance-cartogram/",
+  );
+  assert.equal(getAppRegistryEntry("distance-cartogram")?.supportsSavedProjects, true);
+});
+
 test("timeline-storyteller resolves as a viz saved-project tool", () => {
   assert.equal(resolveRequiredScopeFromApp("timeline-storyteller"), "viz");
   assert.equal(resolveProjectBackendFromApp("timeline-storyteller"), "projects");
