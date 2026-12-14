@@ -242,6 +242,15 @@ export const APP_REGISTRY: readonly AppRegistryEntry[] = [
     projectBackend: "projects",
   },
   {
+    appName: "distance-cartogram",
+    scope: "viz",
+    toolUrl: "https://distance-cartogram.dataviz.jp",
+    marketingUrl: "https://www.dataviz.jp/distance-cartogram/",
+    hubHost: "app.dataviz.jp",
+    supportsSavedProjects: true,
+    projectBackend: "projects",
+  },
+  {
     appName: "timeline-storyteller",
     scope: "viz",
     toolUrl: "https://timeline-storyteller.dataviz.jp",
