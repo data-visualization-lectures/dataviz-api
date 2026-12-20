@@ -36,7 +36,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(400).json({ error: "missing_session_id" });
     }
 
-    const session = await stripe.checkout.sessions.retrieve(sessionId);
+    // トライアル付き申し込みの判定とプラン価格のために subscription を展開する。
+    const session = await stripe.checkout.sessions.retrieve(sessionId, {
+      expand: ["subscription"],
+    });
     const purchase = resolveCheckoutPurchase(session, user.id);
     return res.status(200).json(purchase);
   } catch (error) {

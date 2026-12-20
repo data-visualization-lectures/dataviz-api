@@ -254,3 +254,21 @@ test("Stripe のトライアル中（trialing + stripe_subscription_id）は二�
   assert.equal(res.body.error, "already_subscribed");
   assert.equal(createdSessions.length, 0);
 });
+
+test("過去に解約した人の campaign トライアル（plan_id=trial、旧い stripe_subscription_id が残る）は申し込めて、残り期間を引き継ぐ", async () => {
+  const trialEnd = daysFromNow(6);
+  const res = await postCheckout({
+    planId: "viz_monthly_jpy",
+    subscription: ownSubscription({
+      stripe_subscription_id: "sub_old",
+      plan_id: "trial",
+      status: "trialing",
+      current_period_end: trialEnd,
+    }),
+  });
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.error, undefined);
+  assert.equal(createdSessions.length, 1);
+  assert.equal(createdSessions[0].subscription_data.trial_end, epochSeconds(trialEnd));
+});

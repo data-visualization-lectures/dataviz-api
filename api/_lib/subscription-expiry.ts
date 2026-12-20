@@ -16,13 +16,17 @@ function parsePeriodEnd(subscription: SubscriptionRecord): Date | null {
     return periodEnd;
 }
 
-/**
- * Stripe の subscription を追跡している行か。
- * この行の status（trialing を含む）は Stripe の webhook が正で、こちらから期限切れにしない。
- * Stripe のトライアル（Checkout の trial_end）は終了時刻に Stripe が active へ更新する。
- */
-export function isStripeManagedSubscription(
-    subscription: Pick<SubscriptionRecord, "stripe_subscription_id"> | null | undefined
+type SubscriptionTrialFields = {
+    status?: SubscriptionRecord["status"] | string | null;
+    stripe_subscription_id?: string | null;
+    plan_id?: string | null;
+};
+
+/** 無料トライアル（campaign 再付与など）を表す plan_id。 */
+export const FREE_TRIAL_PLAN_ID = "trial";
+
+function hasStripeSubscriptionId(
+    subscription: SubscriptionTrialFields | null | undefined
 ): boolean {
     return (
         typeof subscription?.stripe_subscription_id === "string" &&
@@ -31,14 +35,41 @@ export function isStripeManagedSubscription(
 }
 
 /**
- * Stripe 契約を持たない無料トライアル行（campaign 再付与の plan_id=trial など）か。
- * current_period_end を過ぎたらこちらで期限切れにする。
+ * Stripe 契約を持たない無料トライアル行か。current_period_end を過ぎたらこちらで期限切れにする。
+ *
+ * - stripe_subscription_id が無い（null / 空文字）trialing 行
+ * - plan_id=trial の trialing 行。過去に解約した人へ campaign トライアルを再付与すると、
+ *   解約 webhook が残した旧い stripe_subscription_id がそのまま残る（status/plan_id/current_period_end だけ更新される）。
+ *   Stripe の Checkout で作ったトライアルは plan_id が有料プランになるので、plan_id=trial は常に無料トライアル。
+ *
+ * cron-expire-subscriptions のクエリ（FREE_TRIAL_ROW_FILTER）も同じ条件にそろえる。
  */
 export function isFreeTrialSubscription(
-    subscription: Pick<SubscriptionRecord, "status" | "stripe_subscription_id"> | null | undefined
+    subscription: SubscriptionTrialFields | null | undefined
 ): boolean {
-    return subscription?.status === "trialing" && !isStripeManagedSubscription(subscription);
+    if (subscription?.status !== "trialing") {
+        return false;
+    }
+    return subscription.plan_id === FREE_TRIAL_PLAN_ID || !hasStripeSubscriptionId(subscription);
 }
+
+/**
+ * Stripe の subscription を追跡している行か。
+ * この行の status（trialing を含む）は Stripe の webhook が正で、こちらから期限切れにしない。
+ * Stripe のトライアル（Checkout の trial_end）は終了時刻に Stripe が active へ更新する。
+ * 無料トライアル行（isFreeTrialSubscription）は旧い stripe_subscription_id が残っていても対象外。
+ */
+export function isStripeManagedSubscription(
+    subscription: SubscriptionTrialFields | null | undefined
+): boolean {
+    return hasStripeSubscriptionId(subscription) && !isFreeTrialSubscription(subscription);
+}
+
+/**
+ * PostgREST の or() 条件。trialing で絞ったうえで、無料トライアル行（isFreeTrialSubscription）だけに一致する。
+ */
+export const FREE_TRIAL_ROW_FILTER =
+    `stripe_subscription_id.is.null,stripe_subscription_id.eq."",plan_id.eq.${FREE_TRIAL_PLAN_ID}`;
 
 export function shouldExpireSubscription(
     subscription: SubscriptionRecord,

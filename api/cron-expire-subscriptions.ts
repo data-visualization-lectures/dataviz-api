@@ -5,6 +5,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { supabaseAdmin } from "./_lib/supabase.js";
 import { logger } from "./_lib/logger.js";
 import { isAuthorizedCronRequest } from "./_lib/cron-auth.js";
+import { FREE_TRIAL_ROW_FILTER } from "./_lib/subscription-expiry.js";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "GET") {
@@ -47,9 +48,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         updated_at: nowIso,
       })
       .eq("status", "trialing")
-      // Stripe 由来の trialing（Checkout で引き継いだトライアル）は対象外。
-      // トライアル終了時に Stripe が active へ更新するので、webhook の到着前に canceled にしない。
-      .is("stripe_subscription_id", null)
+      // 無料トライアル行（Stripe 契約なし、または plan_id=trial）だけを対象にする。
+      // Stripe 由来の trialing（Checkout で引き継いだトライアル）はトライアル終了時に Stripe が active へ更新するので、
+      // webhook の到着前に canceled にしない。条件は isFreeTrialSubscription と同じ。
+      .or(FREE_TRIAL_ROW_FILTER)
       .lt("current_period_end", nowIso)
       .select("user_id");
 

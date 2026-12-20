@@ -567,3 +567,37 @@ test("トライアル終了後に Stripe が active へ更新した行は、そ�
   assert.equal(result.hasSubscription, true);
   assert.deepEqual(result.accessibleScopes, ["viz"]);
 });
+
+// ---- 旧い stripe_subscription_id が残った campaign トライアル行 ----
+
+test("旧い stripe_subscription_id が残った plan_id=trial の trialing は、期限を過ぎたら使えない", async () => {
+  const result = await access({
+    own: own({
+      status: "trialing",
+      stripe_subscription_id: "sub_old",
+      plan_id: "trial",
+      current_period_end: PAST,
+    }),
+  });
+
+  assert.deepEqual(summarize(result), NO_ACCESS);
+  assert.equal(
+    logs.some((entry) => entry.message === "entitlement_rule_diff"),
+    false,
+    "新旧の規則で結果が同じ",
+  );
+});
+
+test("旧い stripe_subscription_id が残った plan_id=trial の trialing でも、期限内なら使える", async () => {
+  const result = await access({
+    own: own({
+      status: "trialing",
+      stripe_subscription_id: "sub_old",
+      plan_id: "trial",
+      current_period_end: FUTURE,
+    }),
+  });
+
+  assert.equal(result.hasSubscription, true);
+  assert.equal(result.subscription?.plan_id, "trial");
+});

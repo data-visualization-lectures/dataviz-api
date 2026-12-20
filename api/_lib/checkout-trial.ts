@@ -5,10 +5,11 @@
 //
 // 対象にするトライアル:
 //   - service_trials の trialing（通常のサービス別トライアル。購入プランの scope に含まれるもの）
-//   - subscriptions の trialing で Stripe 契約を持たない行（campaign 再付与の bundle trial）
+//   - subscriptions の無料トライアル行（campaign 再付与の bundle trial。isFreeTrialSubscription）
 // チームプランには適用しない（理由は resolveRemainingTrialEnd のコメント参照）。
 
 import { isServiceTrialActive } from "./service-trials.js";
+import { isFreeTrialSubscription } from "./subscription-expiry.js";
 import type {
   AccessibleScope,
   ServiceScope,
@@ -38,7 +39,7 @@ function scopesCoveredByPlan(scope: ServiceScope): AccessibleScope[] {
  *
  * - viz / prep プランは、同じ scope の service trial だけを見る。
  * - bundle プランは viz / prep のうち遅く終わるほうを使う（どちらの残り日数も失わせない）。
- * - campaign の bundle trial（Stripe 契約の無い subscriptions.trialing）はどのプランにも使える。
+ * - campaign の bundle trial（subscriptions の無料トライアル行。旧い stripe_subscription_id が残っていても plan_id=trial なら対象）はどのプランにも使える。
  * - チームプランは null。service trial は 1 アカウント 1 回の個人の体験枠で、
  *   チーム（5〜30席の年額契約）全体の課金開始を個人の体験期間に合わせる仕様は無い。
  *   また、メンバーの権限継承（group.ts）は owner の status=active だけを見るため、
@@ -48,7 +49,7 @@ export function resolveRemainingTrialEnd(params: {
   planScope: ServiceScope;
   isTeamPlan: boolean;
   subscription:
-    | Pick<SubscriptionRecord, "status" | "current_period_end" | "stripe_subscription_id">
+    | Pick<SubscriptionRecord, "status" | "current_period_end" | "stripe_subscription_id" | "plan_id">
     | null
     | undefined;
   serviceTrials: ServiceTrialMap | null | undefined;
@@ -71,11 +72,8 @@ export function resolveRemainingTrialEnd(params: {
     }
   }
 
-  const hasStripeSubscription =
-    typeof subscription?.stripe_subscription_id === "string" &&
-    subscription.stripe_subscription_id.length > 0;
-  if (subscription?.status === "trialing" && !hasStripeSubscription) {
-    const end = parseDate(subscription.current_period_end);
+  if (isFreeTrialSubscription(subscription)) {
+    const end = parseDate(subscription?.current_period_end);
     if (end && end > now) {
       candidates.push(end);
     }
@@ -140,7 +138,7 @@ export function buildCheckoutTrialParams(params: {
   isTeamPlan: boolean;
   currency: string;
   subscription:
-    | Pick<SubscriptionRecord, "status" | "current_period_end" | "stripe_subscription_id">
+    | Pick<SubscriptionRecord, "status" | "current_period_end" | "stripe_subscription_id" | "plan_id">
     | null
     | undefined;
   serviceTrials: ServiceTrialMap | null | undefined;

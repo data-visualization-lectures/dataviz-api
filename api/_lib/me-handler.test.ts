@@ -594,3 +594,36 @@ test("Stripe 由来の trialing でも、解約予約済みで期間が終わっ
   assert.equal(res.body.subscription.status, "canceled");
   assert.deepEqual(res.body.accessible_scopes, []);
 });
+
+// ---- 旧い stripe_subscription_id が残った campaign トライアル行 ----
+
+test("旧い stripe_subscription_id が残った plan_id=trial の trialing は、期限を過ぎたら canceled に更新する", async () => {
+  const res = await getMe({
+    own: own({
+      status: "trialing",
+      stripe_subscription_id: "sub_old",
+      plan_id: "trial",
+      current_period_end: PAST,
+    }),
+  });
+
+  assert.equal(db.updates.length, 1);
+  assert.equal(db.updates[0].values.status, "canceled");
+  assert.equal(res.body.subscription.status, "canceled");
+  assert.deepEqual(res.body.accessible_scopes, []);
+});
+
+test("旧い stripe_subscription_id が残った plan_id=trial の trialing は、期限内なら使える", async () => {
+  const res = await getMe({
+    own: own({
+      status: "trialing",
+      stripe_subscription_id: "sub_old",
+      plan_id: "trial",
+      current_period_end: FUTURE,
+    }),
+  });
+
+  assert.deepEqual(db.updates, []);
+  assert.equal(res.body.subscription.status, "trialing");
+  assert.equal(res.body.subscription.plan_id, "trial");
+});

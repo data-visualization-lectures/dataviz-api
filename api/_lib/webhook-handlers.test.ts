@@ -309,3 +309,31 @@ test("期限切れ処理で canceled になっていた Stripe 由来の行も�
 
   assert.equal(db.subscriptions?.status, "active");
 });
+
+test("旧い stripe_subscription_id が残った campaign trial 行でも、新しい申し込みの Checkout 完了で置き換える", async () => {
+  // 即時解約した人へ campaign トライアルを再付与した行。旧い sub_old が残っている。
+  const db = new FakeSupabase({
+    user_id: USER_ID,
+    stripe_customer_id: "cus_1",
+    stripe_subscription_id: "sub_old",
+    plan_id: "trial",
+    status: "trialing",
+  });
+  const trialing = { ...stripeSubscription("sub_new", "trialing"), current_period_end: 1_900_000_000 };
+
+  await handleCheckoutCompleted(
+    event("checkout.session.completed", {
+      id: "cs_trial",
+      customer: "cus_1",
+      subscription: "sub_new",
+      payment_status: "no_payment_required",
+      metadata: { user_id: USER_ID },
+    }),
+    fakeStripe({ sub_new: trialing }),
+    db as any,
+  );
+
+  assert.equal(db.subscriptions?.stripe_subscription_id, "sub_new");
+  assert.equal(db.subscriptions?.status, "trialing");
+  assert.equal(db.subscriptions?.plan_id, "viz_monthly_jpy");
+});

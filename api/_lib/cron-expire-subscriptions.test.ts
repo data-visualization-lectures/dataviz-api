@@ -112,3 +112,43 @@ test("期限切れの service trial は expired にする", async () => {
   assert.equal(db.rows("service_trials")[0].status, "expired");
   assert.equal(res.body.expired_service_trials, 1);
 });
+
+// ---- 旧い stripe_subscription_id が残った campaign トライアル行 ----
+// 即時解約した人へ campaign トライアルを再付与すると、解約 webhook が残した stripe_subscription_id が
+// そのまま残る（status/plan_id/current_period_end だけ更新される）。plan_id=trial なら無料トライアルとして期限で切る。
+
+test("旧い stripe_subscription_id が残った plan_id=trial の trialing 行は、期限切れで canceled にする", async () => {
+  const res = await runCron({
+    subscriptions: [
+      row("campaign-again", { stripe_subscription_id: "sub_old", plan_id: "trial" }),
+      row("stripe-trial", { stripe_subscription_id: "sub_1", plan_id: "viz_monthly_jpy" }),
+    ],
+  });
+
+  assert.equal(statusOf("campaign-again"), "canceled");
+  assert.equal(statusOf("stripe-trial"), "trialing");
+  assert.equal(res.body.expired_trials, 1);
+});
+
+test("stripe_subscription_id が空文字の trialing 行も、無料トライアルとして期限切れにする", async () => {
+  const res = await runCron({
+    subscriptions: [row("empty-id", { stripe_subscription_id: "", plan_id: "viz_monthly_jpy" })],
+  });
+
+  assert.equal(statusOf("empty-id"), "canceled");
+  assert.equal(res.body.expired_trials, 1);
+});
+
+test("旧い stripe_subscription_id が残った plan_id=trial の行でも、期限内なら触らない", async () => {
+  await runCron({
+    subscriptions: [
+      row("campaign-again", {
+        stripe_subscription_id: "sub_old",
+        plan_id: "trial",
+        current_period_end: FUTURE,
+      }),
+    ],
+  });
+
+  assert.equal(statusOf("campaign-again"), "trialing");
+});
