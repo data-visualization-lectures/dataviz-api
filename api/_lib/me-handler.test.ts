@@ -548,3 +548,49 @@ test("期限切れの更新に失敗すると 500", async () => {
   assert.equal(res.statusCode, 500);
   assert.deepEqual(res.body, { error: "internal_error" });
 });
+
+// ---- Stripe 由来の trialing（Checkout でトライアル残り期間を引き継いだ有料契約） ----
+
+test("Stripe 由来の trialing は期限内なら購入プランの範囲で使える", async () => {
+  const res = await getMe({
+    own: own({ status: "trialing", stripe_subscription_id: "sub_1", plan_id: "viz_monthly_jpy" }),
+  });
+
+  assert.equal(res.body.subscription.status, "trialing");
+  assert.equal(res.body.subscription.plan_id, "viz_monthly_jpy");
+  assert.equal(res.body.subscription.scope, "viz");
+  assert.deepEqual(res.body.accessible_scopes, ["viz"]);
+});
+
+test("Stripe 由来の trialing は current_period_end を過ぎても canceled にしない（active への更新は webhook が行う）", async () => {
+  const res = await getMe({
+    own: own({
+      status: "trialing",
+      stripe_subscription_id: "sub_1",
+      plan_id: "viz_monthly_jpy",
+      current_period_end: PAST,
+    }),
+  });
+
+  assert.deepEqual(db.updates, []);
+  assert.equal(res.body.subscription.status, "trialing");
+  assert.deepEqual(res.body.accessible_scopes, ["viz"]);
+  assert.deepEqual(errorLogs(), []);
+});
+
+test("Stripe 由来の trialing でも、解約予約済みで期間が終わったら canceled に更新する", async () => {
+  const res = await getMe({
+    own: own({
+      status: "trialing",
+      stripe_subscription_id: "sub_1",
+      plan_id: "viz_monthly_jpy",
+      current_period_end: PAST,
+      cancel_at_period_end: true,
+    }),
+  });
+
+  assert.equal(db.updates.length, 1);
+  assert.equal(db.updates[0].values.status, "canceled");
+  assert.equal(res.body.subscription.status, "canceled");
+  assert.deepEqual(res.body.accessible_scopes, []);
+});

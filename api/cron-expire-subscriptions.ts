@@ -47,6 +47,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         updated_at: nowIso,
       })
       .eq("status", "trialing")
+      // Stripe 由来の trialing（Checkout で引き継いだトライアル）は対象外。
+      // トライアル終了時に Stripe が active へ更新するので、webhook の到着前に canceled にしない。
+      .is("stripe_subscription_id", null)
       .lt("current_period_end", nowIso)
       .select("user_id");
 
