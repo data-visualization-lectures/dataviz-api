@@ -9,6 +9,7 @@ import { fetchPlanScope } from "./plans.js";
 import { resolveRequiredScopeFromApp } from "./app-registry.js";
 import { fetchServiceTrialsForUser } from "./service-trials.js";
 import { hasActiveSubscriptionAccess } from "./past-due-grace.js";
+import { isFreeTrialSubscription } from "./subscription-expiry.js";
 import { once, type TeamEntitlement } from "./entitlement-resolver.js";
 import { logEntitlementRuleDiff } from "./entitlement-shadow.js";
 import type { AccessibleScope, ServiceScope, SubscriptionRecord } from "./types.js";
@@ -46,13 +47,15 @@ async function resolveEffectiveSubscription(
     // cancel_at_period_end は現行の判定では使わない。新しい規則との比較用に読む。
     const { data: subscription, error } = await supabaseAdmin
         .from("subscriptions")
-        .select("user_id, plan_id, status, current_period_end, past_due_grace_until, cancel_at_period_end")
+        .select("user_id, plan_id, status, current_period_end, past_due_grace_until, cancel_at_period_end, stripe_subscription_id")
         .eq("user_id", user.id)
         .maybeSingle();
 
     let effectiveSubscription: SubscriptionRecord | null = null;
     if (subscription) {
-        if (subscription.status === "trialing") {
+        // Stripe 契約を持たない無料トライアル行だけ期限で切る。
+        // Stripe 由来の trialing（Checkout で引き継いだトライアル）は active と同じく Stripe の webhook が正。
+        if (isFreeTrialSubscription(subscription as SubscriptionRecord)) {
             const periodEnd = subscription.current_period_end
                 ? new Date(subscription.current_period_end)
                 : null;

@@ -242,3 +242,98 @@ test("checkout completion fails (so Stripe retries) when the subscription cannot
   );
   assert.equal(db.upserts.length, 0);
 });
+
+// ---- Checkout でトライアル残り期間を引き継いだ契約（Stripe 由来の trialing） ----
+
+test("trial_end 付きの Checkout 完了: campaign の trial 行を Stripe の trialing（購入プラン）に置き換える", async () => {
+  const db = new FakeSupabase({
+    user_id: USER_ID,
+    stripe_customer_id: "cus_1",
+    stripe_subscription_id: null,
+    plan_id: "trial",
+    status: "trialing",
+  });
+  const trialing = { ...stripeSubscription("sub_trial", "trialing"), current_period_end: 1_900_000_000 };
+
+  await handleCheckoutCompleted(
+    event("checkout.session.completed", {
+      id: "cs_trial",
+      customer: "cus_1",
+      subscription: "sub_trial",
+      payment_status: "no_payment_required",
+      metadata: { user_id: USER_ID },
+    }),
+    fakeStripe({ sub_trial: trialing }),
+    db as any,
+  );
+
+  assert.equal(db.subscriptions?.stripe_subscription_id, "sub_trial");
+  assert.equal(db.subscriptions?.status, "trialing");
+  assert.equal(db.subscriptions?.plan_id, "viz_monthly_jpy");
+  assert.equal(db.subscriptions?.current_period_end, new Date(1_900_000_000 * 1000).toISOString());
+});
+
+test("トライアル終了で Stripe が active に更新すると、行も active と次の期間末になる", async () => {
+  const db = new FakeSupabase({
+    user_id: USER_ID,
+    stripe_subscription_id: "sub_trial",
+    status: "trialing",
+    plan_id: "viz_monthly_jpy",
+  });
+  const active = { ...stripeSubscription("sub_trial", "active"), current_period_end: 1_902_600_000 };
+
+  await handleSubscriptionUpdated(
+    event("customer.subscription.updated", stripeSubscription("sub_trial", "trialing")),
+    fakeStripe({ sub_trial: active }),
+    db as any,
+  );
+
+  assert.equal(db.subscriptions?.status, "active");
+  assert.equal(db.subscriptions?.current_period_end, new Date(1_902_600_000 * 1000).toISOString());
+});
+
+test("期限切れ処理で canceled になっていた Stripe 由来の行も、active の webhook で戻る", async () => {
+  // 旧実装の /api/me や cron が先に canceled にしていた場合の回復経路
+  const db = new FakeSupabase({
+    user_id: USER_ID,
+    stripe_subscription_id: "sub_trial",
+    status: "canceled",
+    plan_id: "viz_monthly_jpy",
+  });
+
+  await handleSubscriptionUpdated(
+    event("customer.subscription.updated", stripeSubscription("sub_trial", "active")),
+    fakeStripe({ sub_trial: stripeSubscription("sub_trial", "active") }),
+    db as any,
+  );
+
+  assert.equal(db.subscriptions?.status, "active");
+});
+
+test("旧い stripe_subscription_id が残った campaign trial 行でも、新しい申し込みの Checkout 完了で置き換える", async () => {
+  // 即時解約した人へ campaign トライアルを再付与した行。旧い sub_old が残っている。
+  const db = new FakeSupabase({
+    user_id: USER_ID,
+    stripe_customer_id: "cus_1",
+    stripe_subscription_id: "sub_old",
+    plan_id: "trial",
+    status: "trialing",
+  });
+  const trialing = { ...stripeSubscription("sub_new", "trialing"), current_period_end: 1_900_000_000 };
+
+  await handleCheckoutCompleted(
+    event("checkout.session.completed", {
+      id: "cs_trial",
+      customer: "cus_1",
+      subscription: "sub_new",
+      payment_status: "no_payment_required",
+      metadata: { user_id: USER_ID },
+    }),
+    fakeStripe({ sub_new: trialing }),
+    db as any,
+  );
+
+  assert.equal(db.subscriptions?.stripe_subscription_id, "sub_new");
+  assert.equal(db.subscriptions?.status, "trialing");
+  assert.equal(db.subscriptions?.plan_id, "viz_monthly_jpy");
+});

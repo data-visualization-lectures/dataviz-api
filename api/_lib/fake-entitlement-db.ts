@@ -1,7 +1,7 @@
 // api/_lib/fake-entitlement-db.ts
 //
 // テスト専用。権限判定が読む Supabase のテーブルをメモリ上で再現する。
-// eq / in / like / neq は実際に行を絞り込み、select は指定した列だけを返す。
+// eq / in / like / neq / lt / is / or は実際に行を絞り込み、select は指定した列だけを返す。
 // 問い合わせの条件や列を変えると、テストの結果も変わる。
 
 export type Row = Record<string, any>;
@@ -25,6 +25,29 @@ export interface RecordedUpdate {
 }
 
 type QueryResult = { data: any; error: { message: string } | null };
+
+/**
+ * PostgREST の or() 条件（"col.op.value,col.op.value"）を解釈する。
+ * テストで使う eq / is だけに対応し、値の "" は空文字、is.null は null として扱う。
+ */
+function parseOrFilter(expression: string): (row: Row) => boolean {
+  const conditions = expression.split(",").map((part) => {
+    const match = /^([a-z_]+)\.(eq|is)\.(.*)$/.exec(part.trim());
+    if (!match) {
+      throw new Error(`FakeEntitlementDb: unsupported or() condition "${part}"`);
+    }
+    const [, column, op, rawValue] = match;
+    if (op === "is") {
+      if (rawValue !== "null") {
+        throw new Error(`FakeEntitlementDb: unsupported is value "${rawValue}"`);
+      }
+      return (row: Row) => (row[column] ?? null) === null;
+    }
+    const value = rawValue === '""' ? "" : rawValue;
+    return (row: Row) => row[column] === value;
+  });
+  return (row) => conditions.some((condition) => condition(row));
+}
 
 function likeToRegExp(pattern: string): RegExp {
   const source = pattern
@@ -107,6 +130,22 @@ export class FakeEntitlementDb {
       },
       in(column: string, values: unknown[]) {
         filters.push((row) => values.includes(row[column]));
+        return builder;
+      },
+      lt(column: string, value: string) {
+        filters.push(
+          (row) =>
+            typeof row[column] === "string" &&
+            new Date(row[column]).getTime() < new Date(value).getTime(),
+        );
+        return builder;
+      },
+      is(column: string, value: null) {
+        filters.push((row) => (row[column] ?? null) === value);
+        return builder;
+      },
+      or(expression: string) {
+        filters.push(parseOrFilter(expression));
         return builder;
       },
       like(column: string, pattern: string) {

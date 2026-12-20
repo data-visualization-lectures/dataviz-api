@@ -87,3 +87,69 @@ test("resolveCheckoutPurchase accepts zero-value completed checkouts", () => {
     0,
   );
 });
+
+// ---- トライアル付き申し込み（amount_total が 0） ----
+
+function trialingSubscription(unitAmount: number | null, overrides: Record<string, unknown> = {}) {
+  return {
+    status: "trialing" as const,
+    trial_end: 1_900_000_000,
+    items: { data: [{ quantity: 1, price: { unit_amount: unitAmount } }] },
+    ...overrides,
+  };
+}
+
+test("resolveCheckoutPurchase uses the plan price and marks trial for a trial checkout", () => {
+  assert.deepEqual(
+    resolveCheckoutPurchase(
+      session({
+        payment_status: "no_payment_required",
+        amount_total: 0,
+        subscription: trialingSubscription(2480),
+      }),
+      "user-123",
+    ),
+    {
+      plan: "bundle_monthly_jpy",
+      value: 2480,
+      currency: "JPY",
+      transaction_id: "cs_test_123",
+      trial: true,
+    },
+  );
+});
+
+test("resolveCheckoutPurchase converts the plan price of a USD trial checkout", () => {
+  const purchase = resolveCheckoutPurchase(
+    session({
+      payment_status: "no_payment_required",
+      amount_total: 0,
+      currency: "usd",
+      metadata: { user_id: "user-123", plan_id: "bundle_monthly_usd" },
+      subscription: trialingSubscription(1900),
+    }),
+    "user-123",
+  );
+  assert.equal(purchase.value, 19);
+  assert.equal(purchase.trial, true);
+});
+
+test("resolveCheckoutPurchase keeps the paid amount and no trial flag for a checkout without trial", () => {
+  const purchase = resolveCheckoutPurchase(
+    session({
+      subscription: trialingSubscription(2480, { status: "active", trial_end: null }),
+    }),
+    "user-123",
+  );
+  assert.equal(purchase.value, 2480);
+  assert.equal("trial" in purchase, false);
+});
+
+test("resolveCheckoutPurchase falls back to amount_total when the subscription is not expanded", () => {
+  const purchase = resolveCheckoutPurchase(
+    session({ amount_total: 0, payment_status: "no_payment_required", subscription: "sub_1" }),
+    "user-123",
+  );
+  assert.equal(purchase.value, 0);
+  assert.equal("trial" in purchase, false);
+});

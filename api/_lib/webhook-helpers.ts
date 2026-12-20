@@ -7,6 +7,7 @@ import type { SubscriptionStatus } from "./types.js";
 import { logger } from "./logger.js";
 import { fetchPlanRecordByPriceId } from "./plans.js";
 import { resolvePastDueGraceUntilForUpsert } from "./past-due-grace.js";
+import { isFreeTrialSubscription } from "./subscription-expiry.js";
 
 /**
  * Unix エポック秒を ISO 8601 文字列に変換
@@ -102,7 +103,7 @@ export async function fetchTrackedSubscription(
 ): Promise<{ stripeSubscriptionId: string | null; status: SubscriptionStatus | null }> {
     const { data, error } = await supabaseAdmin
         .from("subscriptions")
-        .select("stripe_subscription_id, status")
+        .select("stripe_subscription_id, status, plan_id")
         .eq("user_id", userId)
         .maybeSingle();
 
@@ -111,11 +112,26 @@ export async function fetchTrackedSubscription(
         throw error;
     }
 
+    const stripeSubscriptionId =
+        typeof data?.stripe_subscription_id === "string" && data.stripe_subscription_id
+            ? data.stripe_subscription_id
+            : null;
+
+    // 無料トライアル行（campaign 再付与の plan_id=trial）に旧い stripe_subscription_id が残っている場合、
+    // 行の trialing は Stripe 契約の状態ではない。status を null として返し、
+    // 新しく申し込んだ subscription の webhook が ignore_other_live_subscription で捨てられないようにする。
+    if (
+        isFreeTrialSubscription({
+            status: data?.status ?? null,
+            stripe_subscription_id: data?.stripe_subscription_id ?? null,
+            plan_id: data?.plan_id ?? null,
+        })
+    ) {
+        return { stripeSubscriptionId, status: null };
+    }
+
     return {
-        stripeSubscriptionId:
-            typeof data?.stripe_subscription_id === "string" && data.stripe_subscription_id
-                ? data.stripe_subscription_id
-                : null,
+        stripeSubscriptionId,
         status: (data?.status as SubscriptionStatus | undefined) ?? null,
     };
 }

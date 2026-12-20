@@ -526,3 +526,78 @@ test("requireSubscription: 強制が有効でも、enforceScope: false の呼び
   assert.equal(allowed, true);
   assert.equal(res.statusCode, null);
 });
+
+// ---- Stripe 由来の trialing（Checkout でトライアル残り期間を引き継いだ有料契約） ----
+
+test("Stripe 由来の trialing は current_period_end を過ぎても購入プランの範囲で使える", async () => {
+  const result = await access({
+    own: own({
+      status: "trialing",
+      stripe_subscription_id: "sub_1",
+      plan_id: "viz_monthly_jpy",
+      current_period_end: PAST,
+    }),
+  });
+
+  assert.deepEqual(summarize(result), {
+    hasSubscription: true,
+    planId: "viz_monthly_jpy",
+    status: "trialing",
+    subscriptionScope: "viz",
+    accessibleScopes: ["viz"],
+  });
+  assert.deepEqual(db.updates, []);
+  assert.equal(
+    logs.some((entry) => entry.message === "entitlement_rule_diff"),
+    false,
+    "新旧の規則で結果が同じ",
+  );
+});
+
+test("トライアル終了後に Stripe が active へ更新した行は、そのまま使える", async () => {
+  const result = await access({
+    own: own({
+      status: "active",
+      stripe_subscription_id: "sub_1",
+      plan_id: "viz_monthly_jpy",
+      current_period_end: LATER,
+    }),
+  });
+
+  assert.equal(result.hasSubscription, true);
+  assert.deepEqual(result.accessibleScopes, ["viz"]);
+});
+
+// ---- 旧い stripe_subscription_id が残った campaign トライアル行 ----
+
+test("旧い stripe_subscription_id が残った plan_id=trial の trialing は、期限を過ぎたら使えない", async () => {
+  const result = await access({
+    own: own({
+      status: "trialing",
+      stripe_subscription_id: "sub_old",
+      plan_id: "trial",
+      current_period_end: PAST,
+    }),
+  });
+
+  assert.deepEqual(summarize(result), NO_ACCESS);
+  assert.equal(
+    logs.some((entry) => entry.message === "entitlement_rule_diff"),
+    false,
+    "新旧の規則で結果が同じ",
+  );
+});
+
+test("旧い stripe_subscription_id が残った plan_id=trial の trialing でも、期限内なら使える", async () => {
+  const result = await access({
+    own: own({
+      status: "trialing",
+      stripe_subscription_id: "sub_old",
+      plan_id: "trial",
+      current_period_end: FUTURE,
+    }),
+  });
+
+  assert.equal(result.hasSubscription, true);
+  assert.equal(result.subscription?.plan_id, "trial");
+});

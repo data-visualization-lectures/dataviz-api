@@ -11,6 +11,9 @@ import {
 import { fetchPlanRecord } from "./_lib/plans.js";
 import { buildFrontendUrl } from "./_lib/frontend-url.js";
 import { hasLiveStripeSubscription } from "./_lib/checkout-guard.js";
+import { buildCheckoutTrialParams } from "./_lib/checkout-trial.js";
+import { fetchServiceTrialsForUser } from "./_lib/service-trials.js";
+import type { ServiceTrialMap } from "./_lib/types.js";
 
 // ================== Stripe クライアント ==================
 const stripe = createStripeClient();
@@ -108,6 +111,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(500).json({ error: "missing_stripe_price_id" });
     }
 
+    // 無料トライアル中なら、残り期間を Stripe の trial_end に引き継ぎ、終了日時まで課金しない。
+    // トライアルの取得に失敗しても申し込みは止めず、従来どおり即時課金にする。
+    let serviceTrials: ServiceTrialMap | null = null;
+    try {
+      serviceTrials = await fetchServiceTrialsForUser(supabaseAdmin, user.id);
+    } catch {
+      logger.warn("checkout: service trials lookup failed, continuing without trial carry-over", {
+        userId: user.id,
+      });
+    }
+    const trial = buildCheckoutTrialParams({
+      planScope: resolvedPlan.scope,
+      isTeamPlan: resolvedPlan.isTeamPlan,
+      currency: resolvedPlan.currency,
+      subscription: sub,
+      serviceTrials,
+      now: new Date(),
+    });
+
     // Checkout セッション作成
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
@@ -125,12 +147,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       ),
       cancel_url: buildFrontendUrl(req, config.frontend.baseUrl, "/billing/cancel"),
       subscription_data: {
+        ...(trial ? { trial_end: trial.trialEnd } : {}),
         metadata: {
           user_id: user.id,
           plan_id: resolvedPlan.planId,
           canonical_plan_id: resolvedPlan.canonicalPlanId,
         }
       },
+      ...(trial ? { custom_text: { submit: { message: trial.submitMessage } } } : {}),
       metadata: {
         user_id: user.id,
         plan_id: resolvedPlan.planId,
