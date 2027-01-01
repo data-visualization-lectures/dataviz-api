@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   canStartEligibleServiceTrial,
+  isCustomerOnlySubscriptionRecord,
   createServiceTrialStartedSignal,
 } from "./service-trial-start.ts";
 
@@ -54,6 +55,31 @@ test("canStartEligibleServiceTrial does not consume trials for already accessibl
       serviceTrial: { status: "eligible" },
       hasSubscriptionRecord: false,
     }),
+    false,
+  );
+});
+
+test("isCustomerOnlySubscriptionRecord is true only for a status=none row without a Stripe subscription", () => {
+  assert.equal(isCustomerOnlySubscriptionRecord(null), false);
+  assert.equal(
+    isCustomerOnlySubscriptionRecord({ status: "none", stripe_subscription_id: null }),
+    true,
+  );
+  assert.equal(
+    isCustomerOnlySubscriptionRecord({ status: "none", stripe_subscription_id: "" }),
+    true,
+  );
+  // 過去に契約した人（解約済み・旧トライアル終了）は対象外
+  assert.equal(
+    isCustomerOnlySubscriptionRecord({ status: "canceled", stripe_subscription_id: null }),
+    false,
+  );
+  assert.equal(
+    isCustomerOnlySubscriptionRecord({ status: "none", stripe_subscription_id: "sub_123" }),
+    false,
+  );
+  assert.equal(
+    isCustomerOnlySubscriptionRecord({ status: "active", stripe_subscription_id: null }),
     false,
   );
 });

@@ -473,6 +473,21 @@ test("prep のツールを開くと prep のトライアルを開始する", asy
   assert.deepEqual(res.body.accessible_scopes, ["prep"]);
 });
 
+test("決済せずに戻った人（status=none で Stripe の契約なし）も、ツールを開くとトライアルを開始する", async () => {
+  const res = await getMe(
+    {
+      own: own({ status: "none", stripe_subscription_id: null }),
+      trials: [ELIGIBLE_VIZ, ELIGIBLE_PREP],
+    },
+    { headers: VIZ_TOOL },
+  );
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.trial_started.service_scope, "viz");
+  assert.deepEqual(res.body.accessible_scopes, ["viz"]);
+  assert.equal(res.body.service_trials.viz.status, "trialing");
+});
+
 for (const [label, scenario, options] of [
   ["X-Service-Scope ヘッダーが無い", { trials: [ELIGIBLE_VIZ] }, {}],
   [

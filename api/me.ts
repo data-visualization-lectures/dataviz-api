@@ -19,6 +19,7 @@ import {
 } from "./_lib/service-trials.js";
 import {
   canStartEligibleServiceTrial,
+  isCustomerOnlySubscriptionRecord,
   createServiceTrialStartedSignal,
   type ServiceTrialStartedSignal,
 } from "./_lib/service-trial-start.js";
@@ -164,7 +165,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         requestedServiceScope,
         accessibleScopes: entitlements.accessibleScopes,
         serviceTrial: updatedServiceTrials[requestedServiceScope],
-        hasSubscriptionRecord: !!updatedSubscription,
+        // 決済せずに戻った人の行（Stripe の顧客だけ）は、契約の記録に数えない
+        hasSubscriptionRecord:
+          !!updatedSubscription &&
+          !isCustomerOnlySubscriptionRecord(updatedSubscription),
       })
     ) {
       const startedTrial = await startEligibleServiceTrial(
