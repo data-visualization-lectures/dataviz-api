@@ -501,6 +501,11 @@ for (const [label, scenario, options] of [
     { headers: VIZ_TOOL },
   ],
   [
+    "決済が済んで Stripe の契約がある（status の反映前でも）",
+    { own: own({ status: "none", stripe_subscription_id: "sub_123" }), trials: [ELIGIBLE_VIZ] },
+    { headers: VIZ_TOOL },
+  ],
+  [
     "academia ですでにその範囲を使える",
     { trials: [ELIGIBLE_VIZ] },
     { headers: VIZ_TOOL, token: "academia-token" },
