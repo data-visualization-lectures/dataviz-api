@@ -11,7 +11,7 @@ import {
     uploadProjectJson,
     uploadThumbnail,
 } from "../_lib/projects-storage.js";
-import { removeKeplerShares } from "../_lib/kepler-shares.js";
+import { removeProjectShares } from "../_lib/project-shares.js";
 import { isUuid } from "../_lib/project-ids.js";
 import { requireAuth, requireSubscription } from "../_lib/auth-guards.js";
 import { config } from "../_lib/config.js";
@@ -183,7 +183,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // DELETE: プロジェクト削除
         if (req.method === "DELETE") {
             // 共有を先に消す。失敗したらプロジェクトを残し、もう一度削除できるようにする。
-            const { error: shareError } = await removeKeplerShares([id]);
+            const { error: shareError } = await removeProjectShares([id]);
             if (shareError) {
                 logger.error("Project share removal failed", shareError as Error, { userId: user.id, projectId: id });
                 return res.status(500).json({ error: "share_delete_failed" });

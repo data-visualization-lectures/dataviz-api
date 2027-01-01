@@ -1,7 +1,8 @@
-// プロジェクトとアカウントの削除で、kepler.gl の共有（行と公開ファイル）も消えることを確かめる。
+// プロジェクトとアカウントの削除で、公開共有（行と公開ファイル）も消えることを確かめる。
 
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 process.env.SUPABASE_URL = "http://127.0.0.1:54321";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role-key";
@@ -11,6 +12,7 @@ delete process.env.USE_ENV_FILE;
 
 const { supabaseAdmin } = await import("./supabase.ts");
 const { logger } = await import("./logger.ts");
+const { SHARE_STORES } = await import("./project-shares.ts");
 const { default: projectHandler } = await import("../projects/[id].ts");
 const { default: accountHandler } = await import("../delete-account.ts");
 
@@ -68,7 +70,7 @@ Object.defineProperty(supabaseAdmin, "storage", {
     from: (bucket: string) => ({
       remove: async (paths: string[]) => {
         if (failing.has(`remove:${bucket}`)) return { error: new Error("remove failed") };
-        for (const path of paths) files[bucket].delete(path);
+        for (const path of paths) files[bucket]?.delete(path);
         return { error: null };
       },
     }),
@@ -194,4 +196,42 @@ test("アカウントの削除で共有を消せなければ、何も消さず�
   assert.deepEqual(projectIds(), [MINE, MINE_2, THEIRS]);
   assert.equal(files.user_projects.size, 3);
   assert.deepEqual(deletedUsers, []);
+});
+
+for (const store of SHARE_STORES) {
+  test(`プロジェクトを削除すると ${store.table} の共有も消える`, async () => {
+    const rows = [
+      { id: "mine", source_project_id: MINE },
+      { id: "theirs", source_project_id: THEIRS },
+    ];
+    tables[store.table] = rows;
+    if (store.bucket) files[store.bucket] = new Set(rows.flatMap(store.filePaths!));
+    const theirFiles = store.filePaths?.(rows[1]) ?? [];
+
+    const res = await call(projectHandler, "DELETE", { id: MINE });
+
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(tables[store.table].map((row) => row.id), ["theirs"]);
+    if (store.bucket) assert.deepEqual([...files[store.bucket]], theirFiles);
+  });
+}
+
+test("1つのツールの共有で失敗しても、プロジェクトは残る", async () => {
+  failing.add("select:race_chart_builder_shares");
+  const res = await call(projectHandler, "DELETE", { id: MINE });
+
+  assert.equal(res.statusCode, 500);
+  assert.ok(projectIds().includes(MINE));
+});
+
+// 共有テーブルを足して gen:types したときに、削除の対象へ足し忘れたら失敗する。
+test("source_project_id を持つ共有テーブルは、すべて削除の対象に入っている", () => {
+  const types = readFileSync(new URL("./database.types.ts", import.meta.url), "utf8");
+  const found = [...types.matchAll(/\n      (\w+_shares): \{\n        Row: \{([^}]*)\}/g)]
+    .filter(([, , columns]) => columns.includes("source_project_id"))
+    .map(([, table]) => table);
+
+  assert.ok(found.length >= 9);
+  const covered = SHARE_STORES.map((store) => store.table);
+  assert.deepEqual(found.filter((table) => !covered.includes(table)), []);
 });

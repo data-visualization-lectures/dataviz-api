@@ -6,7 +6,7 @@ import { handleCorsAndMethods } from "./_lib/http.js";
 import { getUserFromRequest, supabaseAdmin } from "./_lib/supabase.js";
 import { createStripeClient } from "./_lib/stripe.js";
 import { removeProjectFiles } from "./_lib/projects-storage.js";
-import { removeKeplerShares } from "./_lib/kepler-shares.js";
+import { removeProjectShares } from "./_lib/project-shares.js";
 import { logger } from "./_lib/logger.js";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -35,11 +35,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
 
         if (projects && projects.length > 0) {
-            // kepler.gl の共有は公開されたままになるので、消せなければここで止める。
+            // 共有は公開されたままになるので、消せなければここで止める。
             // まだ何も消していないため、利用者はもう一度削除できる。
-            const { error: shareError } = await removeKeplerShares(projects.map((p) => p.id));
+            const { error: shareError } = await removeProjectShares(projects.map((p) => p.id));
             if (shareError) {
-                logger.error("Failed to remove kepler.gl shares", shareError as Error, { userId });
+                logger.error("Failed to remove project shares", shareError as Error, { userId });
                 throw shareError;
             }
 
